@@ -1,22 +1,27 @@
 
-// ============================================================
-// config/db.js – MySQL connection pool
-// Supports local MySQL and TiDB Cloud with SSL
-// ============================================================
-
 const mysql = require('mysql2');
 const fs = require('fs');
 const path = require('path');
 require('dotenv').config();
 
 // TiDB SSL configuration
+const dbSSLMode = String(process.env.DB_SSL || '')
+  .trim()
+  .toUpperCase();
+
+console.log('========== DATABASE SSL DEBUG ==========');
+console.log('DB_SSL:', JSON.stringify(dbSSLMode));
+
 let sslOption = false;
 
-if (process.env.DB_SSL?.toUpperCase() === 'REQUIRED') {
+if (dbSSLMode === 'REQUIRED') {
   const caPath = path.resolve(
     __dirname,
     '../certs/isrgrootx1.pem'
   );
+
+  console.log('CA path:', caPath);
+  console.log('CA exists:', fs.existsSync(caPath));
 
   if (!fs.existsSync(caPath)) {
     throw new Error(`TiDB CA certificate not found: ${caPath}`);
@@ -28,6 +33,10 @@ if (process.env.DB_SSL?.toUpperCase() === 'REQUIRED') {
     rejectUnauthorized: true
   };
 }
+
+console.log('SSL enabled:', Boolean(sslOption));
+console.log('CA loaded:', Boolean(sslOption?.ca));
+console.log('========================================');
 
 const pool = mysql.createPool({
   host: process.env.DB_HOST || 'localhost',
@@ -48,7 +57,6 @@ const pool = mysql.createPool({
 
 const promisePool = pool.promise();
 
-// Test connection on startup
 pool.getConnection((err, connection) => {
   if (err) {
     console.error('❌ Database connection FAILED:', err.message);
